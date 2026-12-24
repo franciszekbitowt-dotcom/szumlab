@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pl" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SzumLab — Studio dźwięków otoczenia i skupienia</title>
+    <meta
+      name="description"
+      content="Minimalistyczne studio dźwięków otoczenia i timer głębokiego skupienia generowane na żywo przez Web Audio API."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23101615'/%3E%3Cpath d='M12 34c8-14 14-14 20 0s12 14 20 0' fill='none' stroke='%23d9a55f' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M12 34c8 14 14 14 20 0s12-14 20 0' fill='none' stroke='%236ca6cd' stroke-width='3' stroke-linecap='round' opacity='.65'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ambient-bg" aria-hidden="true"></div>
+
+    <div class="app-shell" id="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <path
+                d="M4 18c4.5-8 8.5-8 14 0s9.5 8 14 0"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M4 18c4.5 8 8.5 8 14 0s9.5-8 14 0"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                opacity="0.45"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">SzumLab</h1>
+            <p class="brand-subtitle" data-i18n="brandSubtitle">Studio dźwięków otoczenia</p>
+          </div>
+        </div>
+
+        <nav class="topbar-actions" aria-label="Narzędzia" data-i18n-aria="navToolsAria">
+          <button
+            type="button"
+            class="icon-btn"
+            id="lang-toggle"
+            aria-label="Switch language"
+            title="PL / EN"
+          >
+            <span class="lang-pill" id="lang-label">PL</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle"
+            aria-label="Zmień motyw"
+          ></button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="zen-toggle"
+            aria-label="Tryb Zen"
+          ></button>
+        </nav>
+      </header>
+
+      <main class="main-grid">
+        <!-- Hero Visualizer & Master Transport -->
+        <section class="hero-stage card" aria-label="Odtwarzacz główny" data-i18n-aria="playerRegionAria">
+          <canvas
+            id="visualizer-canvas"
+            class="visualizer-canvas"
+            role="img"
+            aria-label="Wizualizacja widma dźwięku na żywo"
+          ></canvas>
+
+          <div class="hero-overlay">
+            <div class="hero-top-meta">
+              <span class="status-badge" id="status-badge">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="status-text">Gotowy do odsłuchu</span>
+              </span>
+              <span class="active-preset-chip" id="active-preset-chip">Burza nad jeziorem</span>
+            </div>
+
+            <div class="hero-center">
+              <button
+                type="button"
+                class="play-orb"
+                id="play-toggle"
+                aria-pressed="false"
+                aria-label="Odtwarzaj"
+              >
+                <span class="play-orb-ring" aria-hidden="true"></span>
+                <span class="play-orb-icon" id="play-icon"></span>
+              </button>
+              <p class="zen-clock" id="zen-clock" aria-live="off">25:00</p>
+            </div>
+
+            <div class="transport-bar">
+              <div class="master-volume-group">
+                <button
+                  type="button"
+                  class="icon-btn compact"
+                  id="mute-toggle"
+                  aria-pressed="false"
+                  aria-label="Wycisz"
+                ></button>
+                <label class="sr-only" for="master-volume" data-i18n="masterVolume">Głośność główna</label>
+                <input
+                  type="range"
+                  id="master-volume"
+                  class="slider master-slider"
+                  min="0"
+                  max="100"
+                  value="72"
+                />
+                <span class="mono-value" id="master-volume-label">72%</span>
+              </div>
+
+              <div class="transport-actions">
+                <div class="sleep-wrap">
+                  <label class="sr-only" for="sleep-select" data-i18n="sleepLabel">Wygaszacz snu</label>
+                  <select id="sleep-select" class="pill-select" title="Wygaszacz snu" data-i18n-title="sleepLabel">
+                    <option value="0" data-i18n="sleepOff">Wył.</option>
+                    <option value="15">15 min</option>
+                    <option value="30">30 min</option>
+                    <option value="45">45 min</option>
+                    <option value="60">60 min</option>
+                  </select>
+                  <span class="sleep-countdown" id="sleep-countdown" hidden></span>
+                </div>
+
+                <button type="button" class="pill-btn" id="chime-btn">
+                  <span class="btn-icon" id="chime-icon"></span>
+                  <span data-i18n="testChime">Gong</span>
+                </button>
+
+                <button type="button" class="pill-btn" id="share-btn">
+                  <span class="btn-icon" id="share-icon"></span>
+                  <span data-i18n="shareMix">Udostępnij link</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Studio Columns -->
+        <div class="workspace-columns">
+          <div class="studio-primary">
+            <!-- Presets Card -->
+            <section class="card panel" aria-labelledby="presets-heading">
+              <div class="panel-header">
+                <h2 id="presets-heading" class="panel-title" data-i18n="presetsTitle">Pejzaże i presety</h2>
+                <button type="button" class="text-btn" id="reset-mix-btn" data-i18n="resetMix">
+                  Resetuj miks
+                </button>
+              </div>
+
+              <div class="presets-grid" id="presets-grid"></div>
+
+              <form class="save-preset-form" id="save-preset-form" autocomplete="off">
+                <label class="sr-only" for="custom-preset-name" data-i18n="savePresetPlaceholder">
+                  Nazwa własnego miksu…
+                </label>
+                <input
+                  type="text"
+                  id="custom-preset-name"
+                  class="text-input"
+                  maxlength="40"
+                  data-i18n-placeholder="savePresetPlaceholder"
+                  placeholder="Nazwa własnego miksu…"
+                />
+                <button type="submit" class="pill-btn primary" data-i18n="savePresetBtn">
+                  Zapisz miks
+                </button>
+              </form>
+            </section>
+
+            <!-- Mixer Grid Card -->
+            <section class="card panel" aria-labelledby="mixer-heading">
+              <div class="panel-header">
+                <div>
+                  <h2 id="mixer-heading" class="panel-title" data-i18n="mixerTitle">Mikser kanałów</h2>
+                  <p class="panel-meta" id="active-count-label">4 z 8 aktywnych</p>
+                </div>
+                <button type="button" class="text-btn" id="silence-all-btn" data-i18n="silenceAll">
+                  Wycisz wszystko
+                </button>
+              </div>
+
+              <div class="mixer-grid" id="mixer-grid"></div>
+            </section>
+          </div>
+
+          <aside class="studio-side">
+            <!-- Focus Timer Card -->
+            <section class="card panel timer-panel" aria-labelledby="timer-heading">
+              <div class="panel-header">
+                <h2 id="timer-heading" class="panel-title" data-i18n="timerTitle">Timer skupienia</h2>
+                <span class="panel-meta" id="cycle-label">Ukończone sesje w cyklu: 0/4</span>
+              </div>
+
+              <div class="mode-tabs" role="tablist" aria-label="Tryb timera" data-i18n-aria="timerModeAria">
+                <button type="button" class="mode-tab active" role="tab" data-mode="focus" aria-selected="true" data-i18n="modeFocus">
+                  Skupienie
+                </button>
+                <button type="button" class="mode-tab" role="tab" data-mode="shortBreak" aria-selected="false" data-i18n="modeShortBreak">
+                  Krótka przerwa
+                </button>
+                <button type="button" class="mode-tab" role="tab" data-mode="longBreak" aria-selected="false" data-i18n="modeLongBreak">
+                  Długa przerwa
+                </button>
+              </div>
+
+              <div class="timer-dial">
+                <svg viewBox="0 0 180 180" class="timer-svg" aria-hidden="true">
+                  <circle cx="90" cy="90" r="76" class="timer-track" />
+                  <circle cx="90" cy="90" r="76" class="timer-progress" id="timer-progress-ring" />
+                </svg>
+                <div class="timer-readout">
+                  <span class="timer-digits" id="timer-digits">25:00</span>
+                  <div class="cycle-dots" id="cycle-dots" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="timer-controls">
+                <button type="button" class="pill-btn primary grow" id="timer-start-btn" data-i18n="timerStart">
+                  Start
+                </button>
+                <button type="button" class="pill-btn" id="timer-reset-btn" data-i18n="timerReset">
+                  Reset
+                </button>
+              </div>
+
+              <div class="timer-settings">
+                <div class="duration-inputs">
+                  <label>
+                    <span data-i18n="modeFocus">Skupienie</span>
+                    <input type="number" id="dur-focus" min="1" max="120" value="25" />
+                  </label>
+                  <label>
+                    <span data-i18n="modeShortBreak">Krótka</span>
+                    <input type="number" id="dur-short" min="1" max="60" value="5" />
+                  </label>
+                  <label>
+                    <span data-i18n="modeLongBreak">Długa</span>
+                    <input type="number" id="dur-long" min="1" max="60" value="15" />
+                  </label>
+                </div>
+
+                <label class="toggle-row">
+                  <input type="checkbox" id="chime-on-end" checked />
+                  <span data-i18n="chimeOnEnd">Gong na koniec fazy</span>
+                </label>
+              </div>
+            </section>
+
+            <!-- Focus Stats Card -->
+            <section class="card panel" aria-labelledby="stats-heading">
+              <div class="panel-header">
+                <h2 id="stats-heading" class="panel-title" data-i18n="statsTitle">Statystyki skupienia</h2>
+                <button type="button" class="text-btn subtle" id="clear-stats-btn" data-i18n="clearStatsBtn">
+                  Wyczyść
+                </button>
+              </div>
+
+              <div class="stats-kpis">
+                <div class="kpi">
+                  <span class="kpi-label" data-i18n="statToday">Dzisiaj</span>
+                  <strong class="kpi-value" id="stat-today">0 min</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label" data-i18n="statWeek">7 dni</span>
+                  <strong class="kpi-value" id="stat-week">0 min</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label" data-i18n="statStreak">Seria dni</span>
+                  <strong class="kpi-value" id="stat-streak">0 d</strong>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label" data-i18n="statTotal">Łącznie</span>
+                  <strong class="kpi-value" id="stat-total">0 min</strong>
+                </div>
+              </div>
+
+              <div class="week-chart" id="week-chart" aria-label="Wykres ostatnich 7 dni" data-i18n-aria="weekChartAria"></div>
+              <p class="panel-meta empty-hint" id="empty-week-hint" data-i18n="emptyWeekHint">
+                Ukończ pierwszą sesję timera, aby zobaczyć wykres tygodnia.
+              </p>
+
+              <div class="stats-actions">
+                <button type="button" class="pill-btn compact" id="export-stats-btn">
+                  <span class="btn-icon" id="export-icon"></span>
+                  <span data-i18n="exportBtn">Eksport JSON</span>
+                </button>
+                <label class="pill-btn compact file-btn" for="import-stats-input">
+                  <span class="btn-icon" id="import-icon"></span>
+                  <span data-i18n="importBtn">Import JSON</span>
+                </label>
+                <input type="file" id="import-stats-input" accept="application/json,.json" hidden />
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <p class="shortcuts-hint" data-i18n="shortcutsHint">
+          Skróty: Space play/pauza · M wycisz · 1–8 kanały · T timer · F Zen · R reset
+        </p>
+        <p class="footer-note" data-i18n="footerNote">
+          100% synteza Web Audio API · zero plików MP3 · działa offline
+        </p>
+      </footer>
+    </div>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
